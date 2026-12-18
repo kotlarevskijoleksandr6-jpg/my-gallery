@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Галерея</title>
+<style>
+:root{
+  --bg:#0a0a0f; --surface:#15151d; --surface2:#1d1d28;
+  --border:rgba(255,255,255,.07); --text:#f0f0f5; --muted:#8b8b9e;
+  --accent:#6366f1; --accent2:#8b5cf6; --danger:#ef4444;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:var(--bg); color:var(--text); overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+img{display:block}
+
+/* Sticky top container */
+.sticky-top{
+  position:sticky; top:0; z-index:40;
+  background:rgba(10,10,15,.85);
+  backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+  padding-top:env(safe-area-inset-top);
+}
+
+/* Header */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px;
+}
+.title{display:flex;align-items:baseline;gap:8px;font-size:20px;font-weight:700;letter-spacing:-.3px}
+.title small{font-size:12px;font-weight:500;color:var(--muted)}
+.header-actions{display:flex;gap:6px}
+.icon-btn{
+  width:40px;height:40px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--surface2);transition:.15s;
+}
+.icon-btn:active{transform:scale(.92);background:#2a2a38}
+.icon-btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.icon-btn.primary:active{opacity:.85}
+.icon-btn.active{background:var(--accent)}
+.icon-btn svg{width:20px;height:20px}
+
+/* Search */
+.search-bar{display:none;padding:0 14px 10px}
+.search-bar.open{display:block}
+.search-input{
+  width:100%;padding:11px 14px;border-radius:12px;
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--text);font-size:15px;font-family:inherit;outline:none;
+}
+.search-input::placeholder{color:var(--muted)}
+.search-input:focus{border-color:var(--accent)}
+
+/* Controls */
+.controls{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:0 14px 12px;
+}
+.chips{
+  display:flex;gap:6px;overflow-x:auto;
+  scrollbar-width:none;-ms-overflow-style:none;
+}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  padding:7px 13px;border-radius:20px;font-size:13px;font-weight:500;
+  background:var(--surface2);color:var(--muted);white-space:nowrap;
+  transition:.15s;border:1px solid transparent;
+}
+.chip.active{background:var(--accent);color:#fff}
+.sort-select{
+  appearance:none;-webkit-appearance:none;
+  background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);border-radius:10px;
+  padding:7px 26px 7px 11px;font-size:13px;font-family:inherit;
+  font-weight:500;flex-shrink:0;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b8b9e' stroke-width='3'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 8px center;
+}
+
+/* Grid */
+.grid{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:3px;padding:3px;padding-bottom:110px;
+}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(6,1fr)}}
+.tile{
+  position:relative;aspect-ratio:1;overflow:hidden;
+  border-radius:8px;background:var(--surface);cursor:pointer;
+  animation:fadeIn .3s ease;
+}
+@keyframes fadeIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+.tile img{width:100%;height:100%;object-fit:cover;transition:transform .2s}
+.tile:active img{transform:scale(.97)}
+.tile .overlay{
+  position:absolute;inset:0;background:rgba(0,0,0,.35);
+  opacity:0;transition:.15s;display:flex;
+  align-items:flex-start;justify-content:flex-end;padding:6px;
+}
+.tile.selected .overlay{opacity:1}
+.tile.selected{outline:3px solid var(--accent);outline-offset:-3px}
+.check{
+  width:24px;height:24px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.9);background:rgba(0,0,0,.3);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:.15s;
+}
+.selection-mode .check{opacity:1}
+.tile.selected .check{background:var(--accent);border-color:var(--accent)}
+.check svg{width:14px;height:14px;opacity:0}
+.tile.selected .check svg{opacity:1}
+.badge-fav{
+  position:absolute;bottom:5px;right:5px;font-size:14px;
+  color:#fbbf24;text-shadow:0 1px 3px rgba(0,0,0,.8);pointer-events:none;
+}
+
+/* Empty state */
+.empty{
+  grid-column:1/-1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:80px 20px;text-align:center;gap:14px;
+}
+.empty-icon{
+  width:80px;height:80px;border-radius:24px;
+  background:var(--surface2);display:flex;align-items:center;
+  justify-content:center;font-size:36px;
+}
+.empty h2{font-size:18px;font-weight:600}
+.empty p{font-size:14px;color:var(--muted);max-width:260px;line-height:1.5}
+.empty-btn{
+  margin-top:8px;padding:12px 24px;border-radius:14px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;font-weight:600;font-size:15px;transition:.15s;
+}
+.empty-btn:active{transform:scale(.96)}
+
+/* Selection bar */
+.selection-bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:60;
+  display:none;align-items:center;gap:8px;
+  padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));
+  background:rgba(20,20,28,.95);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);
+  transform:translateY(100%);transition:transform .25s;
+}
+.selection-bar.open{display:flex;transform:translateY(0)}
+.sel-count{flex:1;font-size:14px;font-weight:600}
+.sel-btn{
+  padding:10px 14px;border-radius:12px;font-size:14px;
+  font-weight:600;background:var(--surface2);transition:.15s;
+  display:flex;align-items:center;justify-content:center;
+}
+.sel-btn:active{transform:scale(.95)}
+.sel-btn.danger{background:var(--danger);color:#fff}
+.sel-btn.accent{background:var(--accent);color:#fff}
+.sel-btn:disabled{opacity:.4}
+
+/* Lightbox */
+.lightbox{
+  position:fixed;inset:0;z-index:100;background:#000;
+  display:none;flex-direction:column;opacity:0;transition:opacity .2s;
+}
+.lightbox.open{display:flex;opacity:1}
+.lb-top{
+  position:absolute;top:0;left:0;right:0;z-index:2;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));
+  background:linear-gradient(to bottom,rgba(0,0,0,.75),transparent);
+}
+.lb-counter{font-size:14px;font-weight:500}
+.lb-actions{display:flex;gap:6px}
+.lb-btn{
+  width:42px;height:42px;border-radius:50%;
+  background:rgba(255,255,255,.12);
+  display:flex;align-items:center;justify-content:center;
+  transition:.15s;backdrop-filter:blur(10px);
+}
+.lb-btn:active{transform:scale(.9);background:rgba(255,255,255,.25)}
+.lb-btn.fav.active{color:#fbbf24}
+.lb-btn.fav.active svg{fill:currentColor}
+.lb-btn svg{width:20px;height:20px}
+.lb-stage{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  padding:60px 0 80px;overflow:hidden;position:relative;
+}
+.lb-stage img{
+  max-width:100%;max-height:100%;object-fit:contain;
+  user-select:none;-webkit-user-drag:none;
+}
+.lb-bottom{
+  position:absolute;bottom:0;left:0;right:0;z-index:2;
+  padding:14px 16px;padding-bottom:max(14px,env(safe-area-inset-bottom));
+  background:linear-gradient(to top,rgba(0,0,0,.85),transparent);
+}
+.lb-info-name{
+  font-size:14px;font-weight:600;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;
+}
+.lb-info-meta{font-size:12px;color:var(--muted);margin-top:3px}
+.lb-nav{
+  position:absolute;top:50%;transform:translateY(-50%);
+  width:44px;height:44px;border-radius:50%;
+  background:rgba(255,255,255,.12);
+  display:flex;align-items:center;justify-content:center;
+  z-index:2;backdrop-filter:blur(10px);transition:.15s;
+}
+.lb-nav:active{transform:translateY(-50%) scale(.9)}
+.lb-nav.prev{left:8px}.lb-nav.next{right:8px}
+.lb-nav svg{width:22px;height:22px}
+@media(max-width:500px){.lb-nav{display:none}}
+
+/* Toast */
+.toast{
+  position:fixed;left:50%;bottom:100px;
+  transform:translateX(-50%) translateY(20px);
+  padding:11px 20px;border-radius:14px;
+  background:rgba(40,40,55,.97);
+  backdrop-filter:blur(20px);
+  font-size:14px;font-weight:500;opacity:0;
+  pointer-events:none;transition:.25s;z-index:200;
+  white-space:nowrap;max-width:90vw;
+  overflow:hidden;text-overflow:ellipsis;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Modal */
+.modal-overlay{
+  position:fixed;inset:0;z-index:150;
+  background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;padding:24px;
+}
+.modal-overlay.open{display:flex}
+.modal{
+  background:var(--surface);border-radius:20px;padding:24px;
+  width:100%;max-width:340px;border:1px solid var(--border);
+  animation:pop .2s ease;
+}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+.modal h3{font-size:17px;font-weight:600;margin-bottom:8px}
+.modal p{font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:20px}
+.modal-actions{display:flex;gap:10px}
+.modal-actions button{
+  flex:1;padding:12px;border-radius:12px;
+  font-size:15px;font-weight:600;transition:.15s;
+}
+.modal-actions button:active{transform:scale(.96)}
+.modal-cancel{background:var(--surface2)}
+.modal-confirm{background:var(--danger);color:#fff}
+</style>
+</head>
+<body>
+
+<div class="sticky-top">
+  <header>
+    <div class="title">Галерея <small id="countLabel"></small></div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btnSearch" title="Пошук">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+      <button class="icon-btn" id="btnSelect" title="Вибрати">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
+      </button>
+      <button class="icon-btn primary" id="btnAdd" title="Додати">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-bar" id="searchBar">
+    <input type="search" class="search-input" id="searchInput" placeholder="Пошук за назвою файлу..." autocomplete="off">
+  </div>
+
+  <div class="controls">
+    <div class="chips" id="chips">
+      <button class="chip active" data-filter="all">Всі</button>
+      <button class="chip" data-filter="favorites">★ Улюблені</button>
+    </div>
+    <select class="sort-select" id="sortSelect">
+      <option value="date-desc">Новіші</option>
+      <option value="date-asc">Старіші</option>
+      <option value="name-asc">Назва А-Я</option>
+      <option value="name-desc">Назва Я-А</option>
+      <option value="size-desc">Більші</option>
+      <option value="size-asc">Менші</option>
+    </select>
+  </div>
+</div>
+
+<main class="grid" id="grid"></main>
+
+<div class="selection-bar" id="selectionBar">
+  <button class="sel-btn" id="selAll">Всі</button>
+  <div class="sel-count" id="selCount">Вибрано: 0</div>
+  <button class="sel-btn accent" id="selFav" title="В улюблені">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg>
+  </button>
+  <button class="sel-btn danger" id="selDelete" title="Видалити">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/></svg>
+  </button>
+  <button class="sel-btn" id="selCancel">✕</button>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <div class="lb-top">
+    <div class="lb-counter" id="lbCounter"></div>
+    <div class="lb-actions">
+      <button class="lb-btn fav" id="lbFav" title="Улюблене">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg>
+      </button>
+      <button class="lb-btn" id="lbShare" title="Поділитись">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v14"/></svg>
+      </button>
+      <button class="lb-btn" id="lbDownload" title="Завантажити">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      </button>
+      <button class="lb-btn" id="lbClose" title="Закрити">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="lb-stage" id="lbStage">
+    <button class="lb-nav prev" id="lbPrev">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <img id="lbImage" alt="">
+    <button class="lb-nav next" id="lbNext">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+  </div>
+  <div class="lb-bottom">
+    <div class="lb-info-name" id="lbName"></div>
+    <div class="lb-info-meta" id="lbMeta"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <p id="modalText"></p>
+    <div class="modal-actions">
+      <button class="modal-cancel" id="modalCancel">Скасувати</button>
+      <button class="modal-confirm" id="modalConfirm">Видалити</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" multiple hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ========== IndexedDB ========== */
+const DB_NAME = 'GalleryDB', DB_VER = 1, STORE = 'images';
+let db = null;
+
+function openDB() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, {keyPath:'id'});
+    };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+function dbPut(rec) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(rec);
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+function dbDelete(id) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+function dbGetAll() {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).getAll();
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+/* ========== State ========== */
+let images = [];
+let currentSort = 'date-desc';
+let currentFilter = 'all';
+let searchQuery = '';
+let selectionMode = false;
+let selectedIds = new Set();
+let lightboxList = [];
+let lightboxIdx = 0;
+
+/* ========== DOM ========== */
+const $ = id => document.getElementById(id);
+const grid = $('grid'), countLabel = $('countLabel');
+const fileInput = $('fileInput');
+const searchBar = $('searchBar'), searchInput = $('searchInput');
+const sortSelect = $('sortSelect');
+const selectionBar = $('selectionBar'), selCount = $('selCount');
+const lightbox = $('lightbox'), lbImage = $('lbImage');
+const lbCounter = $('lbCounter'), lbName = $('lbName'), lbMeta = $('lbMeta');
+const lbFav = $('lbFav');
+const modalOverlay = $('modalOverlay'), modalTitle = $('modalTitle');
+const modalText = $('modalText'), modalConfirm = $('modalConfirm'), modalCancel = $('modalCancel');
+
+/* ========== Utils ========== */
+const fmtSize = b => b < 1024 ? b + ' Б' : b < 1048576 ? (b/1024).toFixed(1) + ' КБ' : (b/1048576).toFixed(1) + ' МБ';
+const fmtDate = ts => {
+  const d = new Date(ts);
+  const date = d.toLocaleDateString('uk-UA', {day:'numeric', month:'short', year:'numeric'});
+  const time = d.toLocaleTimeString('uk-UA', {hour:'2-digit', minute:'2-digit'});
+  return date + ' · ' + time;
+};
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function confirmDelete(count) {
+  return new Promise(resolve => {
+    modalTitle.textContent = count > 1 ? `Видалити ${count} фото?` : 'Видалити фото?';
+    modalText.textContent = 'Цю дію неможливо скасувати.';
+    modalOverlay.classList.add('open');
+    const done = r => {
+      modalOverlay.classList.remove('open');
+      modalConfirm.onclick = null; modalCancel.onclick = null;
+      resolve(r);
+    };
+    modalConfirm.onclick = () => done(true);
+    modalCancel.onclick = () => done(false);
+  });
+}
+
+/* ========== Filter + Sort ========== */
+function getList() {
+  let list = [...images];
+  if (currentFilter === 'favorites') list = list.filter(i => i.favorite);
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    list = list.filter(i => i.name.toLowerCase().includes(q));
+  }
+  switch (currentSort) {
+    case 'date-desc': list.sort((a,b) => b.addedAt - a.addedAt); break;
+    case 'date-asc':  list.sort((a,b) => a.addedAt - b.addedAt); break;
+    case 'name-asc':  list.sort((a,b) => a.name.localeCompare(b.name)); break;
+    case 'name-desc': list.sort((a,b) => b.name.localeCompare(a.name)); break;
+    case 'size-desc': list.sort((a,b) => b.size - a.size); break;
+    case 'size-asc':  list.sort((a,b) => a.size - b.size); break;
+  }
+  return list;
+}
+
+/* ========== Render ========== */
+function render() {
+  const list = getList();
+  if (list.length === 0) {
+    const isFiltered = currentFilter !== 'all' || searchQuery;
+    grid.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">${isFiltered ? '🔍' : '🖼️'}</div>
+        <h2>${isFiltered ? 'Нічого не знайдено' : 'Ще немає фото'}</h2>
+        <p>${isFiltered ? 'Спробуйте змінити фільтр або пошук' : 'Додайте зображення з вашого пристрою, щоб почати користуватись галереєю'}</p>
+        ${!isFiltered ? '<button class="empty-btn" id="emptyAdd">Додати фото</button>' : ''}
+      </div>`;
+    const btn = $('emptyAdd');
+    if (btn) btn.onclick = () => fileInput.click();
+    return;
+  }
+  grid.innerHTML = list.map(img => {
+    const sel = selectedIds.has(img.id);
+    return `
+      <div class="tile ${sel ? 'selected' : ''}" data-id="${img.id}">
+        <img src="${img.url}" alt="${img.name}" loading="lazy">
+        <div class="overlay">
+          <div class="check">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12 10 17 19 8"/></svg>
+          </div>
+        </div>
+        ${img.favorite ? '<div class="badge-fav">★</div>' : ''}
+      </div>`;
+  }).join('');
+}
+function updateCount() {
+  countLabel.textContent = images.length ? `· ${images.length}` : '';
+}
+
+/* ========== Add images ========== */
+$('btnAdd').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', async e => {
+  const files = [...e.target.files].filter(f => f.type.startsWith('image/'));
+  if (!files.length) return;
+  let added = 0;
+  for (const file of files) {
+    const id = crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + Math.random().toString(36).slice(2);
+    const img = {
+      id, name: file.name, size: file.size, type: file.type,
+      addedAt: Date.now(), favorite: false, blob: file,
+      url: URL.createObjectURL(file)
+    };
+    images.push(img);
+    await dbPut({
+      id: img.id, name: img.name, size: img.size, type: img.type,
+      addedAt: img.addedAt, favorite: img.favorite, blob: img.blob
+    });
+    added++;
+  }
+  e.target.value = '';
+  render(); updateCount();
+  toast(`Додано ${added} ${added === 1 ? 'фото' : 'фото'}`);
+});
+
+/* ========== Tile click / long press ========== */
+let pressTimer = null, longPressed = false, pressStartX = 0, pressStartY = 0;
+
+grid.addEventListener('pointerdown', e => {
+  const tile = e.target.closest('.tile');
+  if (!tile || selectionMode) return;
+  pressStartX = e.clientX; pressStartY = e.clientY;
+  longPressed = false;
+  pressTimer = setTimeout(() => {
+    longPressed = true;
+    enterSelection();
+    toggleSelect(tile.dataset.id);
+    if (navigator.vibrate) navigator.vibrate(15);
+  }, 480);
+});
+grid.addEventListener('pointermove', e => {
+  if (pressTimer && (Math.abs(e.clientX - pressStartX) > 10 || Math.abs(e.clientY - pressStartY) > 10)) {
+    clearTimeout(pressTimer); pressTimer = null;
+  }
+});
+grid.addEventListener('pointerup', () => { clearTimeout(pressTimer); pressTimer = null; });
+grid.addEventListener('pointercancel', () => { clearTimeout(pressTimer); pressTimer = null; });
+
+grid.addEventListener('click', e => {
+  const tile = e.target.closest('.tile');
+  if (!tile) return;
+  if (longPressed) { longPressed = false; return; }
+  const id = tile.dataset.id;
+  if (selectionMode) toggleSelect(id);
+  else openLightbox(id);
+});
+
+/* ========== Selection mode ========== */
+function enterSelection() {
+  selectionMode = true;
+  selectedIds.clear();
+  document.body.classList.add('selection-mode');
+  selectionBar.classList.add('open');
+  $('btnSelect').classList.add('active');
+  updateSelectionUI();
+  render();
+}
+function exitSelection() {
+  selectionMode = false;
+  selectedIds.clear();
+  document.body.classList.remove('selection-mode');
+  selectionBar.classList.remove('open');
+  $('btnSelect').classList.remove('active');
+  render();
+}
+function toggleSelect(id) {
+  if (selectedIds.has(id)) selectedIds.delete(id);
+  else selectedIds.add(id);
+  updateSelectionUI();
+  render();
+}
+function updateSelectionUI() {
+  const n = selectedIds.size;
+  selCount.textContent = `Вибрано: ${n}`;
+  $('selDelete').disabled = n === 0;
+  $('selFav').disabled = n === 0;
+}
+$('btnSelect').addEventListener('click', () => selectionMode ? exitSelection() : enterSelection());
+$('selCancel').addEventListener('click', exitSelection);
+$('selAll').addEventListener('click', () => {
+  const list = getList();
+  if (selectedIds.size === list.length) selectedIds.clear();
+  else list.forEach(i => selectedIds.add(i.id));
+  updateSelectionUI();
+  render();
+});
+$('selDelete').addEventListener('click', async () => {
+  if (!selectedIds.size) return;
+  const ok = await confirmDelete(selectedIds.size);
+  if (!ok) return;
+  const ids = [...selectedIds];
+  await deleteImages(ids);
+  exitSelection();
+  toast(`Видалено ${ids.length}`);
+});
+$('selFav').addEventListener('click', async () => {
+  if (!selectedIds.size) return;
+  const ids = [...selectedIds];
+  ids.forEach(id => {
+    const img = images.find(i => i.id === id);
+    if (img) { img.favorite = !img.favorite; dbPut({...img, blob: img.blob, url: undefined}); }
+  });
+  // re-persist
+  for (const id of ids) {
+    const img = images.find(i => i.id === id);
+    if (img) await dbPut({id: img.id, name: img.name, size: img.size, type: img.type, addedAt: img.addedAt, favorite: img.favorite, blob: img.blob});
+  }
+  render();
+  toast('Оновлено улюблені');
+});
+
+/* ========== Delete ========== */
+async function deleteImages(ids) {
+  const set = new Set(ids);
+  ids.forEach(id => {
+    const img = images.find(i => i.id === id);
+    if (img) URL.revokeObjectURL(img.url);
+  });
+  images = images.filter(i => !set.has(i.id));
+  for (const id of ids) await dbDelete(id);
+
+  if (lightbox.classList.contains('open')) {
+    const newList = getList();
+    if (!newList.length) closeLightbox();
+    else {
+      lightboxList = newList;
+      lightboxIdx = Math.min(lightboxIdx, newList.length - 1);
+      showLightboxImage();
+    }
+  }
+  render(); updateCount();
+}
+
+/* ========== Search ========== */
+$('btnSearch').addEventListener('click', () => {
+  const open = searchBar.classList.toggle('open');
+  $('btnSearch').classList.toggle('active', open);
+  if (open) setTimeout(() => searchInput.focus(), 50);
+  else { searchInput.value = ''; searchQuery = ''; render(); }
+});
+searchInput.addEventListener('input', e => {
+  searchQuery = e.target.value.trim();
+  render();
+});
+
+/* ========== Sort & filter ========== */
+sortSelect.addEventListener('change', e => {
+  currentSort = e.target.value;
+  render();
+});
+$('chips').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  [...$('chips').children].forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  currentFilter = chip.dataset.filter;
+  render();
+});
+
+/* ========== Lightbox ========== */
+function openLightbox(id) {
+  lightboxList = getList();
+  lightboxIdx = lightboxList.findIndex(i => i.id === id);
+  if (lightboxIdx === -1) return;
+  showLightboxImage();
+  lightbox.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeLightbox() {
+  lightbox.classList.remove('open');
+  document.body.style.overflow = '';
+  lbImage.src = '';
+}
+function showLightboxImage() {
+  const img = lightboxList[lightboxIdx];
+  if (!img) return;
+  lbImage.src = img.url;
+  lbCounter.textContent = `${lightboxIdx + 1} / ${lightboxList.length}`;
+  lbName.textContent = img.name;
+  lbMeta.textContent = `${fmtSize(img.size)} · ${fmtDate(img.addedAt)}`;
+  lbFav.classList.toggle('active', img.favorite);
+}
+function lbNext() { if (lightboxIdx < lightboxList.length - 1) { lightboxIdx++; showLightboxImage(); } }
+function lbPrev() { if (lightboxIdx > 0) { lightboxIdx--; showLightboxImage(); } }
+
+$('lbClose').addEventListener('click', closeLightbox);
+$('lbNext').addEventListener('click', lbNext);
+$('lbPrev').addEventListener('click', lbPrev);
+
+lbFav.addEventListener('click', async () => {
+  const img = lightboxList[lightboxIdx];
+  if (!img) return;
+  img.favorite = !img.favorite;
+  await dbPut({id: img.id, name: img.name, size: img.size, type: img.type, addedAt: img.addedAt, favorite: img.favorite, blob: img.blob});
+  lbFav.classList.toggle('active', img.favorite);
+  render();
+  toast(img.favorite ? 'Додано в улюблені' : 'Видалено з улюблених');
+});
+
+$('lbDownload').addEventListener('click', () => {
+  const img = lightboxList[lightboxIdx];
+  if (!img) return;
+  const a = document.createElement('a');
+  a.href = img.url;
+  a.download = img.name || 'photo.jpg';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast('Завантажено');
+});
+
+$('lbShare').addEventListener('click', async () => {
+  const img = lightboxList[lightboxIdx];
+  if (!img) return;
+  try {
+    const file = new File([img.blob], img.name, {type: img.type});
+    if (navigator.canShare && navigator.canShare({files: [file]})) {
+      await navigator.share({files: [file], title: img.name});
+    } else {
+      toast('Шеринг недоступний на цьому пристрої');
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') toast('Помилка шерингу');
+  }
+});
+
+/* Swipe + tap in lightbox */
+let tStartX = 0, tStartY = 0, tStartT = 0, tTapMoved = false;
+const lbStage = $('lbStage');
+lbStage.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  tStartX = t.clientX; tStartY = t.clientY; tStartT = Date.now();
+  tTapMoved = false;
+}, {passive: true});
+lbStage.addEventListener('touchmove', e => {
+  const t = e.touches[0];
+  if (Math.abs(t.clientX - tStartX) > 8 || Math.abs(t.clientY - tStartY) > 8) tTapMoved = true;
+}, {passive: true});
+lbStage.addEventListener('touchend', e => {
+  const t = e.changedTouches[0];
+  const dx = t.clientX - tStartX;
+  const dy = t.clientY - tStartY;
+  const dt = Date.now() - tStartT;
+  if (!tTapMoved && dt < 300) { closeLightbox(); return; }
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    if (dx < 0) lbNext(); else lbPrev();
+  } else if (Math.abs(dy) > 120 && Math.abs(dy) > Math.abs(dx)) {
+    if (dy > 0) closeLightbox();
+  }
+}, {passive: true});
+
+/* Keyboard */
+document.addEventListener('keydown', e => {
+  if (lightbox.classList.contains('open')) {
+    if (e.key === 'Escape') closeLightbox();
+    else if (e.key === 'ArrowRight') lbNext();
+    else if (e.key === 'ArrowLeft') lbPrev();
+  } else if (e.key === 'Escape' && selectionMode) {
+    exitSelection();
+  }
+});
+
+/* ========== Init ========== */
+(async function init() {
+  try {
+    db = await openDB();
+    const records = await dbGetAll();
+    images = records.map(r => ({...r, url: URL.createObjectURL(r.blob)}));
+  } catch (e) {
+    console.error('DB init error:', e);
+    toast('Помилка сховища');
+  }
+  render();
+  updateCount();
+})();
+</script>
+</body>
+</html>
